@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>André Godinho · Futebol Amador e Desenvolvimento de Território</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0D1B2A;--navy2:#14253A;--navy3:#1A3050;
+  --green:#1A6B4A;--green2:#2ECC8A;
+  --gold:#C8972B;--gold2:#E5B040;
+  --red:#B33A3A;--red2:#D45252;
+  --warm:#E8DCC8;
+  --text:#1A2330;--muted:#6B7280;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--navy);color:#fff;overflow-x:hidden;}
+.section{min-height:100vh;position:relative;display:flex;align-items:center;justify-content:center;padding:70px 24px;}
+.section-inner{max-width:880px;width:100%;margin:0 auto;}
+h1,h2,h3{font-family:'Barlow Condensed',sans-serif;letter-spacing:0.5px;}
+.eyebrow{font-family:'Barlow Condensed',sans-serif;font-size:13px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);font-weight:600;margin-bottom:14px;}
+.map-point{fill:rgba(200,151,43,.55);stroke:#fff;stroke-width:1.5;cursor:pointer;transition:all .2s;}
+.map-point:hover,.map-point.active{fill:var(--gold);r:14;}
+.map-point-ilha{cursor:pointer;}
+.map-point-ilha path{fill:rgba(200,151,43,.55);stroke:#fff;stroke-width:1;transition:all .2s;}
+.map-point-ilha:hover path,.map-point-ilha.active path{fill:var(--gold);}
+.map-region-name{font-family:'Barlow Condensed',sans-serif;font-size:18px;color:var(--gold);font-weight:700;margin-bottom:8px;min-height:24px;}
+.fade-in{opacity:0;transform:translateY(24px);transition:opacity .9s ease,transform .9s ease;}
+.fade-in.visible{opacity:1;transform:translateY(0);}
+
+/* ═══════ MAP CANVAS — assinatura visual: mapa de Portugal com luzes a apagar/acender ═══════ */
+#mapCanvas{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;}
+.content-layer{position:relative;z-index:1;}
+.fill-indicator{position:fixed;top:0;left:0;width:100%;height:3px;background:rgba(255,255,255,.08);z-index:50;}
+.fill-bar{height:100%;background:linear-gradient(90deg,var(--red2),var(--gold),var(--green2));width:0%;transition:width .1s;}
+
+/* ═══════ HERO ═══════ */
+.hero{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;}
+.hero-name{font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:700;color:#fff;letter-spacing:1px;margin-bottom:6px;}
+.hero-role{font-size:13px;color:var(--gold);letter-spacing:0.5px;margin-bottom:34px;font-weight:500;}
+.hero-headline{font-size:clamp(32px,5.6vw,58px);font-weight:700;line-height:1.12;color:#fff;margin-bottom:26px;max-width:760px;}
+.hero-headline em{font-style:normal;color:var(--gold);}
+.hero-sub{font-size:17px;color:#A8C0D8;max-width:560px;line-height:1.65;margin-bottom:40px;}
+.scroll-hint{display:flex;flex-direction:column;align-items:center;gap:8px;color:#6B8AAE;font-size:12px;letter-spacing:2px;text-transform:uppercase;margin-top:16px;animation:bounce 2s infinite;}
+@keyframes bounce{0%,100%{transform:translateY(0);}50%{transform:translateY(8px);}}
+
+/* ═══════ HUMAN TOUCH (secções mais emocionais) — toque visual distinto ═══════ */
+.human-section{background:linear-gradient(180deg,rgba(200,151,43,.04),rgba(200,151,43,.01));border-top:1px solid rgba(200,151,43,.15);border-bottom:1px solid rgba(200,151,43,.15);}
+.human-mark{font-family:'Playfair Display',serif;font-style:italic;font-size:13px;color:var(--gold2);letter-spacing:1px;margin-bottom:18px;opacity:.85;}
+
+/* ═══════ DATA CARDS (números verificados) ═══════ */
+.data-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-top:30px;}
+.data-card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:24px 22px;}
+.data-num{font-family:'Barlow Condensed',sans-serif;font-size:38px;font-weight:700;color:var(--gold);line-height:1;}
+.data-label{font-size:13.5px;color:#D0DCE8;line-height:1.5;margin-top:8px;}
+.data-source{font-size:10.5px;color:#5A7494;margin-top:30px;text-align:center;letter-spacing:0.3px;}
+
+/* ═══════ CIDADES-DORMITÓRIO (visual próprio) ═══════ */
+.dormitorio-wrap{display:flex;justify-content:center;margin:30px 0;}
+.dormitorio-svg{max-width:380px;width:100%;}
+.house-window{transition:fill .6s ease;}
+.street-figure{transition:opacity .4s ease;}
+#housesGroup{transition:opacity .4s ease;}
+#crowdGroup,#confettiGroup{transition:opacity .5s ease;}
+.dormitorio-caption{text-align:center;font-size:14.5px;color:#A8C0D8;line-height:1.7;max-width:440px;margin:24px auto 0;font-style:italic;}
+.dormitorio-toggle{display:flex;justify-content:center;gap:8px;margin-top:18px;}
+.dt-btn{background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.15);color:#A8C0D8;padding:8px 18px;border-radius:20px;font-family:'Inter',sans-serif;font-size:13px;cursor:pointer;transition:all .2s;}
+.dt-btn.active{background:var(--gold);border-color:var(--gold);color:var(--navy);font-weight:600;}
+.dormitorio-state-text{text-align:center;font-size:13.5px;color:var(--gold2);margin-top:14px;min-height:20px;font-weight:500;}
+
+/* ═══════ TIMELINE / PERCURSO ═══════ */
+.timeline-wrap{display:flex;flex-direction:column;gap:0;}
+.tl-item{display:flex;gap:24px;padding:22px 0;border-bottom:1px solid rgba(255,255,255,.08);cursor:pointer;transition:background .2s;}
+.tl-item:hover{background:rgba(255,255,255,.03);}
+.tl-item:last-child{border-bottom:none;}
+.tl-marker{flex-shrink:0;width:46px;height:46px;border-radius:50%;border:2px solid var(--gold);display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:15px;color:var(--gold);}
+.tl-body{flex:1;}
+.tl-title{font-size:18px;font-weight:600;color:#fff;margin-bottom:6px;font-family:'Barlow Condensed',sans-serif;letter-spacing:0.3px;}
+.tl-desc{font-size:14.5px;color:#A8C0D8;line-height:1.6;max-height:0;overflow:hidden;transition:max-height .3s ease;}
+.tl-item.open .tl-desc{max-height:220px;margin-top:8px;}
+.tl-toggle{margin-left:auto;color:#6B8AAE;font-size:14px;flex-shrink:0;align-self:flex-start;transition:transform .2s;}
+.tl-item.open .tl-toggle{transform:rotate(180deg);}
+
+/* ═══════ SERVIÇOS / VISÃO (não lista técnica) ═══════ */
+.vision-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin-top:30px;}
+.vision-card{background:rgba(255,255,255,.04);border-left:3px solid var(--gold);border-radius:0 14px 14px 0;padding:22px 24px;}
+.vision-title{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:700;color:#fff;margin-bottom:10px;}
+.vision-text{font-size:14px;color:#A8C0D8;line-height:1.65;}
+
+/* ═══════ REFLEXÃO PESSOAL ═══════ */
+.pull-quote{font-family:'Barlow Condensed',sans-serif;font-size:clamp(22px,3.6vw,32px);font-weight:600;color:#fff;line-height:1.35;text-align:center;max-width:740px;margin:0 auto;}
+.pull-quote .mark{color:var(--gold);}
+.reflection-text{font-size:15px;color:#C8D4E2;line-height:1.8;max-width:640px;margin:24px auto 0;}
+
+/* ═══════ VOZES ANÓNIMAS ═══════ */
+.voices-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:30px;}
+.voice-card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:26px 24px;position:relative;}
+.voice-quote{font-size:14.5px;color:#E8EDF2;line-height:1.7;font-style:italic;margin-bottom:14px;}
+.voice-author{font-size:12px;color:var(--gold);font-weight:600;letter-spacing:0.5px;}
+
+/* ═══════ MODELO DE RELAÇÃO (3 formas, sem números) ═══════ */
+.relation-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px;margin-top:30px;}
+.relation-card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:26px 22px;text-align:center;transition:all .25s;}
+.relation-card:hover{border-color:var(--gold);background:rgba(200,151,43,.08);transform:translateY(-3px);}
+.relation-icon{font-size:28px;margin-bottom:14px;}
+.relation-title{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:700;color:#fff;margin-bottom:10px;}
+.relation-text{font-size:13.5px;color:#A8C0D8;line-height:1.6;}
+
+/* ═══════ CTA FINAL ═══════ */
+.cta-box{max-width:420px;margin:36px auto 0;}
+.door{background:var(--gold);border:1.5px solid var(--gold);border-radius:16px;padding:28px 26px;text-align:center;transition:all .25s;cursor:pointer;text-decoration:none;display:block;}
+.door:hover{transform:translateY(-3px);box-shadow:0 12px 30px rgba(200,151,43,.3);}
+.door-icon{font-size:30px;margin-bottom:12px;color:var(--navy);}
+.door-title{font-family:'Barlow Condensed',sans-serif;font-size:19px;font-weight:700;color:var(--navy);margin-bottom:8px;}
+.door-desc{font-size:13.5px;color:#5A4515;line-height:1.5;}
+
+footer{text-align:center;padding:40px 24px;color:#4A6485;font-size:11.5px;letter-spacing:1px;}
+@media(max-width:680px){.hero-headline{font-size:30px;}}
+</style>
+</head>
+<body>
+<div class="fill-indicator"><div class="fill-bar" id="fillBar"></div></div>
+<canvas id="mapCanvas"></canvas>
+<div class="content-layer">
+
+<!-- ═══════════════ HERO ═══════════════ -->
+<section class="section hero" id="hero">
+  <div class="section-inner">
+    <div class="hero-name">André Godinho</div>
+    <div class="hero-role">Football Development Strategist · Community &amp; Club Growth | Club Partnership Management</div>
+    <h1 class="hero-headline">Há um país inteiro a apagar-se,<br>casa a casa, <em>e quase ninguém está a olhar.</em></h1>
+    <p class="hero-sub">Não vim falar de futebol. Vim falar do que o futebol pode salvar, antes que seja tarde, em centenas de territórios portugueses que estão silenciosamente a ficar vazios.</p>
+    <div class="scroll-hint"><span>Continue a percorrer</span><span>↓</span></div>
+  </div>
+</section>
+
+<!-- ═══════════════ O PROBLEMA — DADOS REAIS ═══════════════ -->
+<section class="section" id="problema">
+  <div class="section-inner">
+    <div class="eyebrow">O número que ninguém conta</div>
+    <h2 style="font-size:clamp(26px,4vw,38px);font-weight:700;color:#fff;margin-bottom:16px;max-width:680px;">Isto não é opinião. É o que os números oficiais já confirmam.</h2>
+    <p style="color:#A8C0D8;font-size:15px;max-width:600px;line-height:1.6;">Portugal não tem um problema de falta de gente. Tem um problema de onde essa gente está, e de onde já não consegue ficar.</p>
+    <div class="data-grid">
+      <div class="data-card">
+        <div class="data-num">257<span style="font-size:20px">/308</span></div>
+        <div class="data-label">municípios portugueses perderam população entre 2011 e 2021. Só 51 cresceram.</div>
+      </div>
+      <div class="data-card">
+        <div class="data-num">50%</div>
+        <div class="data-label">de toda a população do país concentra-se em apenas 31 municípios, todos no litoral ou junto a Lisboa e Porto.</div>
+      </div>
+      <div class="data-card">
+        <div class="data-num">-21,8%</div>
+        <div class="data-label">foi a maior queda populacional num único município (Barrancos) numa só década.</div>
+      </div>
+      <div class="data-card">
+        <div class="data-num">76%</div>
+        <div class="data-label">do território do Alentejo está hoje classificado como área despovoada.</div>
+      </div>
+    </div>
+    <div class="data-source">Fonte: Instituto Nacional de Estatística, Censos 2021</div>
+  </div>
+</section>
+
+<!-- ═══════════════ O DADO QUE MUDA TUDO ═══════════════ -->
+<section class="section human-section" id="jovens">
+  <div class="section-inner" style="text-align:center;">
+    <div class="human-mark">"Não fugiram. Foram empurrados."</div>
+    <h2 style="font-size:clamp(26px,4.2vw,40px);font-weight:700;color:#fff;margin-bottom:24px;max-width:680px;margin-left:auto;margin-right:auto;">76% dos jovens rurais querem ficar nas suas terras.</h2>
+    <p class="reflection-text">Não é uma opinião minha. É a conclusão de um relatório europeu recente, conduzido pelo CIS-Iscte em parceria com o Conselho da Europa e a Comissão Europeia, depois de estudar mais de 2.500 jovens em 14 países. A narrativa de que os jovens fogem do interior por vontade própria está, segundo este estudo, profundamente errada. O que falta não é desejo de ficar. É transporte, é emprego, é qualquer estrutura que dê às pessoas um motivo prático para continuar onde já querem estar.</p>
+    <div class="data-source">Fonte: "Here to stay? The transitions of rural youth before and after the Covid-19 pandemic", Youth Partnership (Conselho da Europa / Comissão Europeia), 2026</div>
+  </div>
+</section>
+
+<!-- ═══════════════ CIDADES-DORMITÓRIO ═══════════════ -->
+<section class="section human-section" id="dormitorio">
+  <div class="section-inner" style="text-align:center;">
+    <div class="eyebrow">A imagem que resume tudo</div>
+    <h2 style="font-size:clamp(26px,4vw,38px);font-weight:700;color:#fff;margin-bottom:10px;max-width:600px;margin-left:auto;margin-right:auto;">Casas com luz à noite. Ruas vazias de dia.</h2>
+    <div class="dormitorio-wrap">
+      <svg class="dormitorio-svg" id="dormitorioSvg" viewBox="0 0 380 220">
+        <rect x="0" y="160" width="380" height="60" fill="#0A1420"/>
+        <line x1="0" y1="190" x2="380" y2="190" stroke="#2A3A4A" stroke-width="2" stroke-dasharray="10 8"/>
+        <g id="housesGroup"></g>
+        <g id="streetFigures"></g>
+      </svg>
+    </div>
+    <div class="dormitorio-toggle" id="dormitorioToggle">
+      <button class="dt-btn active" data-state="dia">☀️ De dia</button>
+      <button class="dt-btn" data-state="noite">🌙 De noite</button>
+      <button class="dt-btn" data-state="festa">⚽ Com o clube vivo</button>
+    </div>
+    <div class="dormitorio-state-text" id="dormitorioStateText">As ruas estão vazias. Quase todos saíram de madrugada para trabalhar longe de casa.</div>
+    <p class="dormitorio-caption">Em muitas vilas e pequenas cidades, as pessoas ainda lá vivem. Saem de madrugada, voltam exaustas ao fim do dia. As casas têm luz à noite. As ruas, durante o dia, ficam vazias. Não falta gente. Falta um motivo para essa gente parar, ficar, e construir algo junto.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ MAPA NACIONAL (vivo) ═══════════════ -->
+<section class="section" id="mapa">
+  <div class="section-inner">
+    <div class="eyebrow">De norte a sul, do litoral às ilhas</div>
+    <h2 style="font-size:clamp(26px,4vw,38px);font-weight:700;color:#fff;margin-bottom:30px;max-width:640px;">Este mapa que vê atrás de tudo o que está a ler, é o país real, a apagar-se e a reacender-se à medida que avança.</h2>
+    <div style="display:flex;gap:36px;align-items:center;flex-wrap:wrap;justify-content:center;">
+      <svg id="ptMapSmall" width="170" height="320" viewBox="0 0 240 460" style="flex-shrink:0;">
+        <path d="M 196 24 L 162 22 L 150 32 L 121 26 L 110 34 L 115 20 L 103 10 L 79 18 L 63 34 L 74 93 L 44 190 L 27 204 L 30 214 L 20 244 L 21 255 L 36 262 L 35 275 L 57 275 L 52 304 L 57 313 L 56 341 L 46 373 L 74 367 L 108 376 L 144 361 L 137 332 L 152 307 L 166 302 L 172 289 L 161 285 L 150 267 L 153 253 L 166 244 L 172 230 L 156 216 L 153 198 L 142 189 L 170 186 L 179 163 L 170 150 L 184 139 L 180 94 L 220 55 L 213 46 L 200 43 L 203 33 Z" fill="rgba(255,255,255,.06)" stroke="var(--gold)" stroke-width="1.5"/>
+        <circle class="map-point" data-region="norte" cx="110" cy="58" r="10"></circle>
+        <circle class="map-point" data-region="centro" cx="100" cy="127" r="10"></circle>
+        <circle class="map-point" data-region="lisboa" cx="55" cy="225" r="10"></circle>
+        <circle class="map-point" data-region="alentejo" cx="110" cy="280" r="10"></circle>
+        <circle class="map-point" data-region="algarve" cx="85" cy="355" r="10"></circle>
+        <g class="map-point-ilha" data-region="ilhas">
+          <path d="M14 392 L20 390 L23 393 L21 397 L15 397 Z"></path>
+          <path d="M28 396 L34 394 L37 398 L33 401 L27 400 Z"></path>
+          <path d="M40 392 L46 391 L48 395 L44 398 L39 396 Z"></path>
+        </g>
+        <g class="map-point-ilha" data-region="ilhas">
+          <path d="M70 424 L92 421 L96 426 L88 430 L70 428 Z"></path>
+        </g>
+      </svg>
+      <div style="flex:1;min-width:240px;max-width:340px;">
+        <div class="map-region-name" id="mapName">Toque numa região</div>
+        <p style="font-size:14.5px;color:#A8C0D8;line-height:1.7;" id="mapDesc">Norte, Centro, Alentejo, Algarve, Açores, Madeira. Cada território perde gente de forma diferente, por razões diferentes. Mas o padrão é sempre o mesmo: quando a estrutura desaparece, a comunidade vai a seguir. E quando a estrutura volta, mesmo que pequena, mesmo que simples, a comunidade tem um motivo para se manter.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ PERCURSO ═══════════════ -->
+<section class="section" id="percurso">
+  <div class="section-inner">
+    <div class="eyebrow">O caminho até aqui</div>
+    <h2 style="font-size:clamp(26px,4vw,38px);font-weight:700;color:#fff;margin-bottom:36px;max-width:600px;">Não comecei a olhar para clubes de futebol. Comecei a olhar para o que as comunidades estavam a perder.</h2>
+    <div class="timeline-wrap" id="timelineWrap">
+      <div class="tl-item" data-i="1">
+        <div class="tl-marker">01</div>
+        <div class="tl-body">
+          <div class="tl-title">A primeira vez que vi de perto</div>
+          <div class="tl-desc">Entrei num balneário sem água quente, vi dirigentes a pagar do próprio bolso, e percebi que o problema nunca foi falta de paixão. Era falta de quem olhasse para aquilo como algo que merecia ser salvo.</div>
+        </div>
+        <div class="tl-toggle">▾</div>
+      </div>
+      <div class="tl-item" data-i="2">
+        <div class="tl-marker">02</div>
+        <div class="tl-body">
+          <div class="tl-title">Percebi que não era só sobre futebol</div>
+          <div class="tl-desc">Cada clube fechado é uma comunidade com um motivo a menos. Cada jovem que desiste de jogar é um jovem com mais uma hora à frente de um ecrã, e um pouco mais distante de quem o rodeia.</div>
+        </div>
+        <div class="tl-toggle">▾</div>
+      </div>
+      <div class="tl-item" data-i="3">
+        <div class="tl-marker">03</div>
+        <div class="tl-body">
+          <div class="tl-title">Construí uma forma de medir o que estava em risco</div>
+          <div class="tl-desc">O que era intuição passou a ser método. Hoje sei identificar, com precisão, onde está cada clube entre sobreviver e desaparecer, e o que falta para inverter isso.</div>
+        </div>
+        <div class="tl-toggle">▾</div>
+      </div>
+      <div class="tl-item" data-i="4">
+        <div class="tl-marker">04</div>
+        <div class="tl-body">
+          <div class="tl-title">Hoje, procuro quem queira fazer isto comigo</div>
+          <div class="tl-desc">Não preciso de convencer ninguém de que o problema existe. Os números já o fazem. Preciso de quem esteja disposto a investir tempo, recursos ou rede, para que a solução chegue a mais sítios, mais rápido.</div>
+        </div>
+        <div class="tl-toggle">▾</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ VISÃO / SERVIÇOS (tom humano, não lista técnica) ═══════════════ -->
+<section class="section" id="visao">
+  <div class="section-inner">
+    <div class="eyebrow">O que sei fazer</div>
+    <h2 style="font-size:clamp(26px,4vw,38px);font-weight:700;color:#fff;margin-bottom:14px;max-width:640px;">Não vendo serviços. Construo pontes entre quem precisa de estrutura e quem a pode trazer.</h2>
+    <p style="color:#A8C0D8;font-size:15px;max-width:600px;line-height:1.6;margin-bottom:8px;">Há anos que faço isto, de forma direta, no terreno, sem grandes equipas nem orçamentos avultados.</p>
+    <div class="vision-grid">
+      <div class="vision-card">
+        <div class="vision-title">Ler o que falta a um território</div>
+        <div class="vision-text">Sei entrar numa comunidade, perceber rapidamente o que sustenta a sua identidade, e identificar com clareza onde está o ponto de ruptura antes de ele se tornar irreversível.</div>
+      </div>
+      <div class="vision-card">
+        <div class="vision-title">Transformar paixão em estrutura</div>
+        <div class="vision-text">Sei pegar em dirigentes voluntários, pais dedicados e jovens com talento, e dar-lhes a organização, a visibilidade e as parcerias que nunca tiveram tempo ou recursos para construir sozinhos.</div>
+      </div>
+      <div class="vision-card">
+        <div class="vision-title">Ligar quem tem capital a quem tem causa</div>
+        <div class="vision-text">Sei traduzir o valor social de uma comunidade para a linguagem de quem decide investimentos, sem perder a essência humana que torna esse valor real.</div>
+      </div>
+      <div class="vision-card">
+        <div class="vision-title">Construir sem depender de mim para continuar</div>
+        <div class="vision-text">O meu trabalho não é criar dependência. É deixar cada território mais capaz de se sustentar a si próprio, mesmo depois de eu já não estar lá todos os dias.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ REFLEXÃO PESSOAL ═══════════════ -->
+<section class="section human-section" id="reflexao">
+  <div class="section-inner" style="text-align:center;">
+    <div class="human-mark">O que aprendi e nenhuma escola de gestão ensina</div>
+    <p class="pull-quote"><span class="mark">"</span>Uma comunidade não se gere como uma empresa. Mas pode aprender a sustentar-se como uma.<span class="mark">"</span></p>
+    <p class="reflection-text">Cada euro investido a sério numa comunidade pequena tem um retorno que nenhuma folha de cálculo capta por completo: menos jovens a sair, mais comércio local a sobreviver, mais gente disposta a ficar e a construir família onde já tem raízes. Não é caridade. É a forma de investimento com o retorno social mais alto que conheço, precisamente porque ainda quase ninguém está a investir nele a sério. Aprendi isto a ver clubes de bairro sobreviverem décadas com quase nada, e aprendi que a diferença entre sobreviver e prosperar, muitas vezes, não é dinheiro. É alguém disposto a olhar com atenção e agir com método.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ VOZES ANÓNIMAS ═══════════════ -->
+<section class="section" id="vozes">
+  <div class="section-inner">
+    <div class="eyebrow">Quem vive isto todos os dias</div>
+    <h2 style="font-size:clamp(26px,4vw,38px);font-weight:700;color:#fff;margin-bottom:30px;max-width:600px;">Não sou eu que devia ter a última palavra sobre isto.</h2>
+    <div class="voices-grid">
+      <div class="voice-card">
+        <div class="voice-quote">"Levo o meu filho ao treino três vezes por semana, depois de um dia inteiro de trabalho. Não é sacrifício. É o único sítio onde o vejo verdadeiramente feliz."</div>
+        <div class="voice-author">— Um pai, num clube do interior</div>
+      </div>
+      <div class="voice-card">
+        <div class="voice-quote">"Pago equipamento do meu bolso há sete anos. Nunca pedi nada em troca. Só queria que alguém, um dia, olhasse para isto e visse o que eu vejo."</div>
+        <div class="voice-author">— Um dirigente voluntário</div>
+      </div>
+      <div class="voice-card">
+        <div class="voice-quote">"Os meus amigos da cidade têm explicadores, ginásio, tudo. Eu tenho o campo ao fundo da rua. É menos? Talvez. Mas é meu, e é onde eu quero estar."</div>
+        <div class="voice-author">— Um jovem atleta, 15 anos</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ MODELO DE RELAÇÃO ═══════════════ -->
+<section class="section" id="relacao">
+  <div class="section-inner" style="text-align:center;">
+    <div class="eyebrow">Como podemos trabalhar juntos</div>
+    <h2 style="font-size:clamp(26px,4vw,38px);font-weight:700;color:#fff;margin-bottom:14px;max-width:600px;margin-left:auto;margin-right:auto;">Não tenho um preço fixo para isto. Tenho formas diferentes de nos envolvermos, dependendo do que faz sentido para si.</h2>
+    <div class="relation-grid">
+      <div class="relation-card">
+        <div class="relation-icon">🚗</div>
+        <div class="relation-title">Apoio operacional direto</div>
+        <div class="relation-text">Pequenos meios, como deslocações e combustível, que me permitem chegar a mais territórios, mais cedo, antes que percam a oportunidade de inverter o seu próprio declínio.</div>
+      </div>
+      <div class="relation-card">
+        <div class="relation-icon">🤝</div>
+        <div class="relation-title">Parceria estruturada</div>
+        <div class="relation-text">Investimento contínuo no projeto, com retorno medido em impacto real e em presença consolidada em cada vez mais territórios portugueses.</div>
+      </div>
+      <div class="relation-card">
+        <div class="relation-icon">🏟️</div>
+        <div class="relation-title">Integração numa equipa já existente</div>
+        <div class="relation-text">Se já trabalha no desporto, na responsabilidade social ou no desenvolvimento territorial, talvez o que eu trago seja exatamente o que falta à sua estrutura.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ CTA FINAL ═══════════════ -->
+<section class="section" id="ctafinal">
+  <div class="section-inner" style="text-align:center;">
+    <div class="eyebrow" style="text-align:center;">Próximo passo</div>
+    <h2 style="font-size:clamp(28px,4.5vw,42px);font-weight:700;color:#fff;margin-bottom:16px;">Há um país a apagar-se. E uma forma de o reacender.</h2>
+    <p style="color:#A8C0D8;font-size:15.5px;max-width:480px;margin:0 auto;line-height:1.6;">Se isto lhe faz sentido, ou se ainda tem perguntas, a melhor forma de continuar é falar comigo diretamente.</p>
+    <div class="cta-box">
+      <a href="#" class="door" id="doorTalk">
+        <div class="door-icon">💬</div>
+        <div class="door-title">Falar com o André no WhatsApp</div>
+        <div class="door-desc">Sem guiões, sem intermediários. Respondo eu, pessoalmente.</div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<footer>Desenvolvimento de território através do futebol amador · Portugal, 2026</footer>
+
+</div><!-- /content-layer -->
+
+<script>
+/* ════════ MAP CANVAS — Portugal vivo, luzes a apagar/acender com o scroll ════════ */
+const canvas=document.getElementById('mapCanvas');
+const ctx=canvas.getContext('2d');
+function resizeCanvas(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;}
+resizeCanvas();
+window.addEventListener('resize',resizeCanvas);
+
+let fillProgress=0;
+
+// Contorno real de Portugal (mesmo path validado, normalizado para 0-1)
+const ptPathRaw=[
+  [196,24],[162,22],[150,32],[121,26],[110,34],[115,20],[103,10],[79,18],[63,34],[74,93],
+  [44,190],[27,204],[30,214],[20,244],[21,255],[36,262],[35,275],[57,275],[52,304],[57,313],
+  [56,341],[46,373],[74,367],[108,376],[144,361],[137,332],[152,307],[166,302],[172,289],
+  [161,285],[150,267],[153,253],[166,244],[172,230],[156,216],[153,198],[142,189],[170,186],
+  [179,163],[170,150],[184,139],[180,94],[220,55],[213,46],[200,43],[203,33]
+];
+// pontos de "cidades-dormitório" dispersos pelo país, em coordenadas do path (0-240, 0-460)
+const lightPoints=[
+  [110,58],[145,75],[90,100],[100,127],[130,150],[70,165],
+  [55,225],[80,210],[60,250],[110,280],[130,260],[90,300],
+  [85,355],[110,340],[70,370]
+];
+
+function drawMap(){
+  const w=canvas.width,h=canvas.height;
+  ctx.clearRect(0,0,w,h);
+
+  // fundo escuro a clarear muito ligeiramente com o progresso (sensação de "amanhecer")
+  const bgDark=13,bgLight=22;
+  const bg=Math.round(bgDark+(bgLight-bgDark)*fillProgress);
+  ctx.fillStyle=`rgb(${bg},${Math.round(bg*1.4)},${Math.round(bg*2.0)})`;
+  ctx.fillRect(0,0,w,h);
+
+  // calcular escala/posição para centrar o mapa de Portugal, grande, ocupando o fundo
+  const scale=Math.min(w/280, h/520);
+  const offX=w/2-110*scale;
+  const offY=h/2-200*scale;
+
+  ctx.save();
+  ctx.translate(offX,offY);
+  ctx.scale(scale,scale);
+
+  // contorno
+  ctx.beginPath();
+  ptPathRaw.forEach(([x,y],i)=>{if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
+  ctx.closePath();
+  ctx.strokeStyle=`rgba(200,151,43,${0.12+fillProgress*0.12})`;
+  ctx.lineWidth=2/scale;
+  ctx.stroke();
+  ctx.fillStyle=`rgba(200,151,43,${0.02+fillProgress*0.02})`;
+  ctx.fill();
+
+  // luzes das cidades-dormitório: começam todas apagadas (escuro total),
+  // vão-se acendendo progressivamente com o scroll, simbolizando reativação
+  const litCount=Math.round(lightPoints.length*fillProgress);
+  lightPoints.forEach(([x,y],i)=>{
+    const isLit=i<litCount;
+    const r=isLit?5:2.2;
+    ctx.beginPath();
+    ctx.arc(x,y,r/scale*scale,0,Math.PI*2);
+    ctx.fillStyle=isLit?`rgba(229,176,64,${0.55+fillProgress*0.3})`:`rgba(255,255,255,0.05)`;
+    ctx.fill();
+    if(isLit){
+      // halo suave
+      ctx.beginPath();
+      ctx.arc(x,y,r*2.6,0,Math.PI*2);
+      const grad=ctx.createRadialGradient(x,y,0,x,y,r*2.6);
+      grad.addColorStop(0,'rgba(229,176,64,0.18)');
+      grad.addColorStop(1,'rgba(229,176,64,0)');
+      ctx.fillStyle=grad;
+      ctx.fill();
+    }
+  });
+
+  ctx.restore();
+}
+drawMap();
+
+function onScroll(){
+  const scrollY=window.scrollY;
+  const maxScroll=document.body.scrollHeight-window.innerHeight;
+  const pct=Math.min(1,Math.max(0,scrollY/maxScroll));
+  fillProgress=pct;
+  drawMap();
+  document.getElementById('fillBar').style.width=(pct*100)+'%';
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+onScroll();
+
+/* fade-in on scroll */
+const observer=new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{if(e.isIntersecting)e.target.classList.add('visible');});
+},{threshold:0.15});
+document.querySelectorAll('.section-inner').forEach(el=>{
+  el.classList.add('fade-in');
+  observer.observe(el);
+});
+
+/* ════════ CASAS DORMITÓRIO (SVG) — toggle dia/noite ════════ */
+const housesGroup=document.getElementById('housesGroup');
+const numHouses=9;
+let dormState='dia';
+
+for(let i=0;i<numHouses;i++){
+  const x=20+i*40;
+  const houseHeight=55+Math.sin(i*1.3)*15;
+  const y=190-houseHeight;
+  const body=document.createElementNS('http://www.w3.org/2000/svg','rect');
+  body.setAttribute('x',x);body.setAttribute('y',y);
+  body.setAttribute('width',32);body.setAttribute('height',houseHeight);
+  body.setAttribute('fill','#16202E');
+  housesGroup.appendChild(body);
+  for(let wRow=0;wRow<2;wRow++){
+    const win=document.createElementNS('http://www.w3.org/2000/svg','rect');
+    win.setAttribute('x',x+8);
+    win.setAttribute('y',y+12+wRow*22);
+    win.setAttribute('width',16);win.setAttribute('height',12);
+    win.setAttribute('class','house-window');
+    win.setAttribute('fill','#0A1018');
+    win.setAttribute('data-house',i);
+    housesGroup.appendChild(win);
+  }
+}
+
+// figuras na rua: vultos de pessoas, mais visíveis e em maior número
+const streetFigures=document.getElementById('streetFigures');
+const figurePositions=[[45,194],[105,197],[175,195],[245,196],[310,194]];
+const figureEls=[];
+figurePositions.forEach(([fx,fy])=>{
+  const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+  g.setAttribute('class','street-figure');
+  // cabeça
+  const head=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  head.setAttribute('cx',fx);head.setAttribute('cy',fy-9);head.setAttribute('r',4.2);
+  // corpo
+  const body=document.createElementNS('http://www.w3.org/2000/svg','rect');
+  body.setAttribute('x',fx-3.4);body.setAttribute('y',fy-5);body.setAttribute('width',6.8);body.setAttribute('height',12);
+  body.setAttribute('rx',2);
+  g.appendChild(head);g.appendChild(body);
+  streetFigures.appendChild(g);
+  figureEls.push({g,head,body,fx,fy});
+});
+
+// multidão de festa: muitas figuras pequenas e densas, cores variadas (claque/festa)
+const crowdGroup=document.createElementNS('http://www.w3.org/2000/svg','g');
+crowdGroup.setAttribute('id','crowdGroup');
+crowdGroup.setAttribute('opacity','0');
+document.getElementById('dormitorioSvg').appendChild(crowdGroup);
+const crowdColors=['#C8972B','#1A6B4A','#B33A3A','#E5B040','#D0DCE8'];
+const crowdFigs=[];
+for(let i=0;i<26;i++){
+  const cx=15+Math.random()*350;
+  const cy=180+Math.random()*16;
+  const color=crowdColors[i%crowdColors.length];
+  const head=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  head.setAttribute('cx',cx);head.setAttribute('cy',cy-5);head.setAttribute('r',2.6);
+  head.setAttribute('fill',color);
+  const body=document.createElementNS('http://www.w3.org/2000/svg','rect');
+  body.setAttribute('x',cx-2.2);body.setAttribute('y',cy-2.8);body.setAttribute('width',4.4);body.setAttribute('height',7);
+  body.setAttribute('rx',1.2);body.setAttribute('fill',color);
+  crowdGroup.appendChild(head);crowdGroup.appendChild(body);
+  crowdFigs.push({head,body,baseY:cy});
+}
+// confetti/luzes de festa por cima
+const confettiGroup=document.createElementNS('http://www.w3.org/2000/svg','g');
+confettiGroup.setAttribute('id','confettiGroup');
+confettiGroup.setAttribute('opacity','0');
+document.getElementById('dormitorioSvg').appendChild(confettiGroup);
+for(let i=0;i<18;i++){
+  const dot=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  dot.setAttribute('cx',10+Math.random()*360);
+  dot.setAttribute('cy',150+Math.random()*40);
+  dot.setAttribute('r',1.4+Math.random()*1.4);
+  dot.setAttribute('fill',crowdColors[i%crowdColors.length]);
+  dot.setAttribute('opacity',0.5+Math.random()*0.5);
+  confettiGroup.appendChild(dot);
+}
+
+function setDormState(state){
+  dormState=state;
+  const windows=document.querySelectorAll('.house-window');
+  const text=document.getElementById('dormitorioStateText');
+  document.querySelectorAll('.dt-btn').forEach(b=>b.classList.toggle('active',b.getAttribute('data-state')===state));
+  const houses=document.getElementById('housesGroup');
+  const streetLine=document.getElementById('streetLine');
+
+  if(state==='dia'){
+    windows.forEach(w=>w.setAttribute('fill','#0A1018'));
+    figureEls.forEach(f=>{f.head.setAttribute('fill','#8FA8C0');f.body.setAttribute('fill','#8FA8C0');});
+    document.getElementById('streetFigures').setAttribute('opacity','1');
+    crowdGroup.setAttribute('opacity','0');
+    confettiGroup.setAttribute('opacity','0');
+    houses.setAttribute('opacity','1');
+    text.textContent='As ruas estão quase vazias. Quase todos saíram de madrugada para trabalhar longe de casa.';
+  }else if(state==='noite'){
+    windows.forEach(w=>w.setAttribute('fill','#E5B040'));
+    document.getElementById('streetFigures').setAttribute('opacity','0');
+    crowdGroup.setAttribute('opacity','0');
+    confettiGroup.setAttribute('opacity','0');
+    houses.setAttribute('opacity','1');
+    text.textContent='Chegaram a casa, exaustos. A vila volta a ter luz, mas já ninguém está na rua para a aproveitar.';
+  }else{
+    windows.forEach(w=>w.setAttribute('fill','#E5B040'));
+    document.getElementById('streetFigures').setAttribute('opacity','0');
+    crowdGroup.setAttribute('opacity','1');
+    confettiGroup.setAttribute('opacity','1');
+    houses.setAttribute('opacity','1');
+    text.textContent='É dia de jogo. A mesma rua, a mesma vila, mas agora tem um motivo para se encontrar.';
+  }
+}
+document.querySelectorAll('.dt-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>setDormState(btn.getAttribute('data-state')));
+});
+setDormState('dia');
+
+/* ════════ TIMELINE TOGGLE ════════ */
+document.querySelectorAll('.tl-item').forEach(item=>{
+  item.addEventListener('click',()=>{
+    const wasOpen=item.classList.contains('open');
+    document.querySelectorAll('.tl-item').forEach(i=>i.classList.remove('open'));
+    if(!wasOpen)item.classList.add('open');
+  });
+});
+
+/* ════════ MAPA NACIONAL — interactivo ════════ */
+const regionData={
+  norte:{name:"Norte",desc:"Densidade de clubes e comunidades elevada, mas também concentração crescente nas grandes cidades. As vilas do interior norte perdem gente a um ritmo silencioso."},
+  centro:{name:"Centro",desc:"Muitas comunidades centenárias com identidade forte, mas envelhecimento acelerado e cada vez menos jovens a continuar o que os mais velhos construíram."},
+  lisboa:{name:"Lisboa e Vale do Tejo",desc:"Onde toda a gente quer estar. É também onde a vida custa mais, e onde menos se nota a falta de quem fica para trás no resto do país."},
+  alentejo:{name:"Alentejo",desc:"A região que mais população perdeu na última década. Vastas áreas já classificadas como despovoadas, onde o silêncio é, cada vez mais, a regra."},
+  algarve:{name:"Algarve",desc:"Das poucas regiões que ainda cresce, mas de forma sazonal e desigual. Por trás do turismo, há comunidades locais com os mesmos desafios do resto do país."},
+  ilhas:{name:"Açores e Madeira",desc:"Isolamento geográfico real, fora do alcance da maioria das soluções pensadas para o continente. Precisam de abordagens à sua medida, não copiadas de fora."}
+};
+const mapDefaultName="Toque numa região";
+const mapDefaultDesc="Norte, Centro, Alentejo, Algarve, Açores, Madeira. Cada território perde gente de forma diferente, por razões diferentes. Mas o padrão é sempre o mesmo: quando a estrutura desaparece, a comunidade vai a seguir. E quando a estrutura volta, mesmo que pequena, mesmo que simples, a comunidade tem um motivo para se manter.";
+let activeRegion=null;
+
+function resetMapInfo(){
+  activeRegion=null;
+  document.getElementById('mapName').textContent=mapDefaultName;
+  document.getElementById('mapDesc').textContent=mapDefaultDesc;
+  document.querySelectorAll('.map-point,.map-point-ilha').forEach(p=>p.classList.remove('active'));
+}
+
+document.querySelectorAll('.map-point,.map-point-ilha').forEach(point=>{
+  point.addEventListener('click',(e)=>{
+    e.stopPropagation();
+    const key=point.getAttribute('data-region');
+    if(activeRegion===key){
+      resetMapInfo();
+      return;
+    }
+    activeRegion=key;
+    const data=regionData[key];
+    document.getElementById('mapName').textContent=data.name;
+    document.getElementById('mapDesc').textContent=data.desc;
+    document.querySelectorAll('.map-point,.map-point-ilha').forEach(p=>p.classList.remove('active'));
+    document.querySelectorAll(`[data-region="${key}"]`).forEach(p=>p.classList.add('active'));
+  });
+});
+
+// Clicar no contorno do país (fora dos pontos) volta ao texto inicial
+const ptOutlinePath=document.querySelector('#ptMapSmall path');
+if(ptOutlinePath){
+  ptOutlinePath.style.cursor='pointer';
+  ptOutlinePath.addEventListener('click',resetMapInfo);
+}
+
+/* ════════ CTA FINAL — WhatsApp ════════ */
+document.getElementById('doorTalk').addEventListener('click',(e)=>{
+  e.preventDefault();
+  const numero='351918267193';
+  const texto=encodeURIComponent('Olá André, vi a sua apresentação e gostava de falar consigo.');
+  window.open(`https://wa.me/${numero}?text=${texto}`,'_blank');
+});
+</script>
+</body>
+</html>
